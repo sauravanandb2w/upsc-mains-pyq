@@ -6,7 +6,16 @@
  */
 window.MISTAKE_BOOK = {
   pyq: {
-    polity: [],
+    polity: [
+      {
+        exam: "EPFO 2026",
+        year: 2026,
+        qref: "Article 39 — Directive Principles (Part IV)",
+        wrong: "TODO: what you marked, and the question wording.",
+        correct: "**Article 39** directs the State to ensure:\n\n• **(a) Livelihood:** equal right for men and women to an adequate means of livelihood.\n• **(b) Material resources:** ownership and control of community material resources distributed for the common good.\n• **(c) Wealth concentration:** an economic system that avoids concentrating wealth and means of production to the common detriment.\n• **(d) Equal pay:** equal pay for equal work for men and women.\n• **(e) Workers and tender age:** protection of workers' health and strength, and keeping citizens out of jobs unsuited to their age or strength because of economic necessity.\n• **(f) Children and youth:** opportunities for healthy development in freedom and dignity, and protection from exploitation and from moral or material abandonment.",
+        note: ""
+      }
+    ],
     history: [],
     geography: [
       {
