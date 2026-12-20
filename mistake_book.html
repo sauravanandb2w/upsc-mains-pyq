@@ -82,6 +82,17 @@ a:hover{text-decoration:underline}
 .how{font-size:.82rem;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:20px}
 .how code{font-size:.78rem;background:#f0f4f1;padding:2px 6px;border-radius:4px}
 footer{text-align:center;color:var(--muted);font-size:.78rem;padding:20px}
+  .add-entry { margin: 14px 0; border: 1px solid var(--line, #2a2a2a); border-radius: 12px; padding: 10px 14px; }
+  .add-entry summary { cursor: pointer; font-weight: 600; }
+  .add-grid { display: grid; gap: 8px; margin: 12px 0; grid-template-columns: 1fr 1fr; }
+  .add-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .add-grid .wide { grid-column: 1 / -1; }
+  .add-grid input, .add-grid select, .add-grid textarea { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #2a2a2a); background: transparent; color: inherit; }
+  .add-entry button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; margin-right: 8px; }
+  #aeOut { width: 100%; margin-top: 10px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .add-help { font-size: 12px; opacity: 0.75; }
+  .manthan-link { display: inline-block; margin-top: 8px; font-size: 14px; }
+  @media (max-width: 600px) { .add-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -93,7 +104,8 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:20px}
 
 <header class="hero">
   <h1>Mistake Book</h1>
-  <p>Personal wrong → right facts for <b>UPSC Prelims</b> (not CA / not Mains notes). Split by <b>PYQ</b> vs <b>mock tests</b>, then GS subject. Lives in the <b>upsc-mains-pyq</b> repo alongside your PYQ stack.</p>
+  <p>Personal wrong → right facts for <b>UPSC Prelims</b> (not CA / not Mains notes). Split by <b>PYQ</b> vs <b>mock tests</b>, then GS subject.</p>
+  <a class="manthan-link" href="https://manthan-declutter.netlify.app/" target="_blank" rel="noopener">Open in Manthan ↗</a>
 </header>
 
 <div class="shell">
@@ -117,13 +129,100 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:20px}
 
   <div id="list"></div>
 
+  <details class="add-entry" id="addEntry">
+    <summary>＋ Add a mistake</summary>
+    <div class="add-grid">
+      <label>Lane
+        <select id="aeLane"><option value="pyq">PYQ</option><option value="mock">Mock test</option></select>
+      </label>
+      <label>Subject
+        <select id="aeSubj"></select>
+      </label>
+      <label>Exam
+        <input id="aeExam" value="UPSC CSE Prelims">
+      </label>
+      <label>Year
+        <input id="aeYear" type="number" placeholder="2025">
+      </label>
+      <label class="wide">Question
+        <input id="aeQref" placeholder="e.g. Geography — countries with most time zones">
+      </label>
+      <label class="wide">What I got wrong
+        <textarea id="aeWrong" rows="2"></textarea>
+      </label>
+      <label class="wide">Correct answer
+        <textarea id="aeCorrect" rows="3"></textarea>
+      </label>
+      <label class="wide">Note (optional)
+        <textarea id="aeNote" rows="2"></textarea>
+      </label>
+    </div>
+    <button type="button" id="aeGen">Make entry</button>
+    <button type="button" id="aeCopy" disabled>Copy</button>
+    <textarea id="aeOut" rows="9" readonly placeholder="The entry appears here, ready to paste."></textarea>
+    <p class="add-help">Paste it into the matching list in <code>mistake_book_data.js</code> (for example <code>pyq.geography</code>), then commit and push. Formatting codes like <code>**bold**</code> work inside the text.</p>
+  </details>
+
   <div class="how">
-    <b>One entry = one question.</b> Send exam, year, subject, wrong, correct — I append to <code>mistake_book_data.js</code>.<br>
+    <b>One entry = one question.</b> Use <b>＋ Add a mistake</b> above, then paste the result into <code>mistake_book_data.js</code>.<br>
     <b>Formatting:</b> <code>**bold**</code> <code>*italic*</code> <code>__underline__</code> · colours: <code>[red]…[/red]</code> <code>[forest]</code> <code>[navy]</code> <code>[amber]</code> <code>[teal]</code> <code>[coral]</code> <code>[gold]</code>
   </div>
 </div>
 
 <footer>Parcham · Mistake Book · Private revision log</footer>
+
+<script>
+(function () {
+  // Add-entry helper: builds one entry as JS text for mistake_book_data.js.
+  // Nothing is saved here; the user pastes the text into the data file.
+  var SUBJ = [
+    ["polity", "Polity"], ["history", "History"], ["geography", "Geography"],
+    ["economy", "Economy"], ["environment", "Environment"], ["science", "Sci & tech"],
+    ["culture", "Art & culture"], ["current", "Current affairs"], ["misc", "Misc"]
+  ];
+  var subjEl = document.getElementById("aeSubj");
+  SUBJ.forEach(function (s) {
+    var o = document.createElement("option");
+    o.value = s[0];
+    o.textContent = s[1];
+    subjEl.appendChild(o);
+  });
+  var out = document.getElementById("aeOut");
+  var copyBtn = document.getElementById("aeCopy");
+  var v = function (id) { return document.getElementById(id).value.trim(); };
+
+  document.getElementById("aeGen").addEventListener("click", function () {
+    var year = parseInt(v("aeYear"), 10);
+    var qref = v("aeQref"), wrong = v("aeWrong"), correct = v("aeCorrect");
+    if (!qref || !wrong || !correct || isNaN(year)) {
+      out.value = "Fill in year, question, what I got wrong, and correct answer.";
+      copyBtn.disabled = true;
+      return;
+    }
+    var lane = document.getElementById("aeLane").value;
+    var q = function (s) { return JSON.stringify(s); };
+    out.value =
+      "// " + lane + " → " + subjEl.value + "\n" +
+      "{\n" +
+      "  exam: " + q(v("aeExam") || "UPSC CSE Prelims") + ",\n" +
+      "  year: " + year + ",\n" +
+      "  qref: " + q(qref) + ",\n" +
+      "  wrong: " + q(wrong) + ",\n" +
+      "  correct: " + q(correct) + ",\n" +
+      "  note: " + q(v("aeNote")) + "\n" +
+      "},";
+    copyBtn.disabled = false;
+  });
+
+  copyBtn.addEventListener("click", function () {
+    out.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(out.value).catch(function () { document.execCommand("copy"); });
+    else document.execCommand("copy");
+    copyBtn.textContent = "Copied";
+    setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
+  });
+})();
+</script>
 
 <script src="mistake_book_data.js?v=3"></script>
 <script>
