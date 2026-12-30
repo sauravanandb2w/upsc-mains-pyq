@@ -112,6 +112,8 @@ let papers = {};
 /** @type {Record<string, { label: string; themes: { id: string; name: string }[] }>} */
 let themeConfig = {};
 
+/** @typedef {{ paper: number, theme: string | null, view: "themes" | "questions" }} PyqUrlState */
+
 const state = {
   subject: "gs",
   paper: 1,
@@ -205,6 +207,31 @@ function initTheme() {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const theme = saved || (prefersDark ? "dark" : "light");
   document.documentElement.setAttribute("data-theme", theme);
+}
+
+/** @returns {PyqUrlState | null} */
+function readPyqUrlState() {
+  const params = new URLSearchParams(location.search);
+  const paper = Number(params.get("paper"));
+  if (!Number.isInteger(paper) || paper < 1 || paper > 6) return null;
+  const themeRaw = params.get("theme");
+  const theme = themeRaw && themeRaw.trim() ? themeRaw.trim() : null;
+  const view = params.get("view") === "questions" ? "questions" : "themes";
+  return { paper, theme, view };
+}
+
+function syncPyqUrlToAddressBar() {
+  if (state.viewMode === "progress" || state.viewMode === "paper") return;
+  const params = new URLSearchParams();
+  params.set("paper", String(state.paper));
+  if (state.viewMode === "questions") {
+    params.set("view", "questions");
+  } else if (state.selectedThemeId) {
+    params.set("theme", state.selectedThemeId);
+  }
+  const next = `${location.pathname}?${params.toString()}`;
+  const cur = `${location.pathname}${location.search}`;
+  if (cur !== next) history.replaceState(null, "", next);
 }
 
 function toggleTheme() {
@@ -468,6 +495,7 @@ async function refreshView() {
   } else {
     await renderQuestionView();
   }
+  syncPyqUrlToAddressBar();
 }
 
 function getThemesForPaper(paperNum) {
@@ -1964,6 +1992,20 @@ installNotesSyncLifecycle(async () => {
   }
 });
 
+async function applyPyqUrlStateFromLocation() {
+  const urlState = readPyqUrlState();
+  if (!urlState) {
+    await setActivePaper(1);
+    return;
+  }
+  await setActivePaper(urlState.paper);
+  setViewMode(urlState.view);
+  if (urlState.theme && getThemeById(urlState.paper, urlState.theme)) {
+    state.selectedThemeId = urlState.theme;
+  }
+  await refreshView();
+}
+
 (async () => {
   try {
     await loadData();
@@ -1981,7 +2023,7 @@ installNotesSyncLifecycle(async () => {
       renderAuthArea();
     }
 
-    await setActivePaper(1);
+    await applyPyqUrlStateFromLocation();
   } catch (err) {
     console.error(err);
     els.themeGrid.innerHTML =
