@@ -506,6 +506,15 @@ function getThemeById(paperNum, themeId) {
   return getThemesForPaper(paperNum).find((t) => t.id === themeId);
 }
 
+/** Prefer requested paper; fall back if theme only exists on another GS paper. */
+function resolvePaperForTheme(paperNum, themeId) {
+  if (!themeId || getThemeById(paperNum, themeId)) return paperNum;
+  for (const p of [1, 2, 3, 4]) {
+    if (getThemeById(p, themeId)) return p;
+  }
+  return paperNum;
+}
+
 function countQuestionsForTheme(paperNum, themeId) {
   const paper = papers[paperNum];
   if (!paper) return 0;
@@ -1992,15 +2001,18 @@ installNotesSyncLifecycle(async () => {
   }
 });
 
-async function applyPyqUrlStateFromLocation() {
-  const urlState = readPyqUrlState();
+/** @param {PyqUrlState | null} urlState captured before auth refreshes strip ?theme= from the bar */
+async function applyPyqUrlState(urlState) {
   if (!urlState) {
     await setActivePaper(1);
     return;
   }
-  await setActivePaper(urlState.paper);
+  const paper = urlState.theme
+    ? resolvePaperForTheme(urlState.paper, urlState.theme)
+    : urlState.paper;
+  await setActivePaper(paper);
   setViewMode(urlState.view);
-  if (urlState.theme && getThemeById(urlState.paper, urlState.theme)) {
+  if (urlState.theme && getThemeById(paper, urlState.theme)) {
     state.selectedThemeId = urlState.theme;
   }
   await refreshView();
@@ -2009,6 +2021,8 @@ async function applyPyqUrlStateFromLocation() {
 (async () => {
   try {
     await loadData();
+    // Capture before onUserSession → syncPyqUrlToAddressBar drops ?theme= (Supabase path).
+    const initialUrlState = readPyqUrlState();
     await initGitHubUploadConfig();
     await initGitHubUploadAccess();
     await refreshGitHubHeader?.();
@@ -2023,7 +2037,7 @@ async function applyPyqUrlStateFromLocation() {
       renderAuthArea();
     }
 
-    await applyPyqUrlStateFromLocation();
+    await applyPyqUrlState(initialUrlState);
   } catch (err) {
     console.error(err);
     els.themeGrid.innerHTML =
